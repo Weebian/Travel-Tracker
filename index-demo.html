@@ -83,6 +83,9 @@ dialog label{display:block;margin:12px 0;font-weight:600}dialog label>*{display:
 body{display:block}nav{position:static;height:auto;border:0;padding:10px 12px 0;display:grid;grid-template-columns:1fr 1fr;gap:0 16px;background:none}.sign{grid-column:1/-1;margin-bottom:4px}.sign>div{padding:10px 12px 8px}h1{font-size:1.4rem}.sec[open]{grid-column:1/-1}.sec{border:0}
 main{padding:4px 12px 20px}.ph h2{font-size:1.35rem}#split{height:82vh;height:82dvh}
 .tripbody{grid-template-columns:minmax(0,1fr);gap:12px}.picker{position:static;padding:0;order:1}#tray{max-height:none}#days .row .link{flex-basis:70%}#days .row button:first-of-type+button{margin-left:-8px}}
+.day:not(#zone),.day:not(#zone)::before{border-color:var(--day)!important}#days .day h3{color:var(--day)!important}.daytags{display:flex;flex-wrap:wrap;align-items:center}.daytags input{flex:1;width:110px}.daytag{border-radius:20px!important;border:2px solid var(--day)!important}.daytag[aria-pressed=true]{background:var(--day)!important;color:#fff!important}input:not([type=checkbox]),select,textarea,button,#map{max-width:calc(100% - 10px)}
+#days input.when{width:auto;flex:none}#days .row{flex-wrap:wrap}
+.mapwrap{position:relative}.mapwrap .zoombar{position:absolute;top:12px;right:12px;display:flex;gap:6px;margin:0!important;z-index:5}.zoombar button{margin:0!important;box-shadow:0 2px 8px #0005;min-width:40px}.emo{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:4px;max-height:200px;overflow:auto}.emo button{font-size:1.3rem;padding:4px}.emo [aria-pressed=true]{background:var(--sun)!important}
 </style></head><body><main>
 <h1>Travel journal</h1>
 <p class="soft" id="count">Loading your places…</p>
@@ -193,7 +196,7 @@ function trip(){
     const r=el('div','','row'),d=el('input');d.type='date';d.value=i.date;d.setAttribute('aria-label','Date for '+nameOf(i));d.onchange=()=>change(i,{date:d.value});
     const move=(label,m)=>{const b=btn(label,()=>{const o=visits[n+m],items=[...t.items],a=items.indexOf(i),c=items.indexOf(o);[items[a],items[c]]=[items[c],items[a]];saveTrip({...t,items})});b.disabled=visits[n+m]?.date!==i.date;b.setAttribute('aria-label',(m<0?'Move up ':'Move down ')+nameOf(i));return b};
     const nm=btn(nameOf(i),()=>show(i.place));nm.className='link';drag(r,'v:'+t.items.indexOf(i));drop(r,t,()=>i.date,i);
-    r.append(el('span',i.time||''),nm,d,move('↑',-1),move('↓',1),btn('Remove',()=>saveTrip({...t,items:t.items.filter(x=>x!==i)})));day.append(r);
+    r.append(timeBox(i,change),nm,d,move('↑',-1),move('↓',1),btn('Remove',()=>saveTrip({...t,items:t.items.filter(x=>x!==i)})));day.append(r);
   });
   $('days').replaceChildren(...out);
   if(!out.length)$('days').append(el('p','No plans yet.','soft'));
@@ -259,6 +262,7 @@ async function connect(){
   return true;
 }
 function keep(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function timeBox(i,change){const t=el('input');t.type='time';t.className='when';t.value=i.time||'';t.setAttribute('aria-label','Time');t.onchange=()=>change(i,{time:t.value});return t}
 const el=(t,text,cls)=>{const e=document.createElement(t);if(text)e.textContent=text;if(cls)e.className=cls;return e};
 function btn(text,fn){const b=el('button',text);b.onclick=fn;return b}
 function render(){
@@ -729,5 +733,70 @@ new ResizeObserver(()=>{if(lmap)lmap.invalidateSize({animate:false})}).observe(m
 $('pick').addEventListener('click',()=>{if(share<.5)set(.5)}); // room to aim when placing a pin
 const card2=card;card=p=>{const a=card2(p);a.querySelectorAll('.row>button').forEach(b=>{if(b.textContent.startsWith('Pictures'))b.classList.add('pics')});return a};
 size();render();
+}
+
+{ // day colours, day labels, 5px minimum spacing
+const tints=['#1f7ae0','#d9480f','#2b8a3e','#9c36b5','#c2255c','#0c8599','#a86a00','#5f3dc4'];
+const prev=trip;trip=()=>{
+  prev();const t=trips.find(x=>x.id===current);if(!t)return;
+  const all=[...new Set(t.items.flatMap(i=>i.memo&&i.labels||[]))];
+  $('days').querySelectorAll('.day').forEach((day,n)=>{
+    day.style.setProperty('--day',tints[n%tints.length]);
+    const date=day.dataset.date,memo=t.items.find(i=>i.memo&&i.date===date)||{memo:true,date,text:''},mine=memo.labels||[];
+    const put=patch=>{const m={...memo,...patch},items=t.items.filter(i=>!(i.memo&&i.date===date));if(m.text.trim()||m.labels?.length)items.push(m);return saveTrip({...t,items})};
+    const note=day.querySelector('textarea');note.onchange=()=>put({text:note.value});
+    const box=el('div','','daytags');
+    for(const name of all){const on=mine.includes(name),b=btn(name,()=>put({labels:on?mine.filter(x=>x!==name):[...mine,name]}));b.className='daytag';b.setAttribute('aria-pressed',on);box.append(b)}
+    const inp=el('input');inp.placeholder='New label';inp.maxLength=24;inp.setAttribute('aria-label','New label for this day');
+    const add=()=>{const v=inp.value.trim();if(v&&!mine.includes(v))put({labels:[...mine,v]})};
+    inp.onkeydown=e=>{if(e.key==='Enter')add()};box.append(inp,btn('Add label',add));
+    day.querySelector('h3').after(box);
+  });
+};
+const skip=['OPTION','BR','SCRIPT','STYLE','NAV','MAIN','DIALOG','ASIDE'];
+function space(){
+  document.querySelectorAll('body *').forEach(n=>{
+    if(skip.includes(n.tagName)||n.closest('#map,svg,select,.xbar'))return;
+    const cs=getComputedStyle(n);if(cs.display==='inline'||cs.position==='absolute'||cs.position==='fixed')return;
+    for(const side of ['Top','Right','Bottom','Left'])if(parseFloat(cs['margin'+side])<5)n.style['margin'+side]='5px';
+  });
+}
+let due=0;new MutationObserver(()=>{due||=requestAnimationFrame(()=>{due=0;space()})}).observe(document.body,{subtree:true,childList:true});
+render();space();
+}
+
+{ // completed trips, one of visited/want, icon picker, zoom overlay
+const fix=p=>{let t=p.tags||[p.status||'want'];const been=p.status==='been';t=t.filter(x=>x!=='been'&&x!=='want');p.tags=[been?'been':'want',...t]};
+const isDone=t=>t.items.some(i=>i.memo&&i.date==='__done');
+const doneBtn=el('button');$('plan').append(doneBtn);
+const prevT=trip;trip=()=>{
+  prevT();const t=trips.find(x=>x.id===current);if(!t)return;const done=isDone(t);
+  doneBtn.textContent=done?'✅ Completed (undo)':'Mark trip completed';doneBtn.setAttribute('aria-pressed',done);
+  doneBtn.onclick=async()=>{
+    doneBtn.disabled=true;
+    const items=t.items.filter(i=>!(i.memo&&i.date==='__done'));if(!done)items.push({memo:true,date:'__done',text:'done'});
+    if(await saveTrip({...t,items})&&!done)for(const id of new Set(t.items.map(i=>i.place))){const p=places.find(x=>x.id===id);if(p&&p.status!=='been'){const n={...p,status:'been'};fix(n);await write(n)}}
+    doneBtn.disabled=false;
+  };
+};
+const prevR=render;render=()=>{
+  places.forEach(fix);prevR();
+  document.querySelectorAll('#tripnav button,nav .sec.t li button').forEach(b=>{if(trips.some(t=>isDone(t)&&b.textContent.replace('🧳 ','')===t.name))b.textContent='✅ '+b.textContent.replace('🧳 ','')});
+  const make=document.querySelector('#tripnav>button,nav .sec.t>button');if(make)make.classList.add('main');
+};
+$('form').addEventListener('change',e=>{
+  const c=e.target;if(c.type!=='checkbox'||!['been','want'].includes(c.value))return;
+  const other=$('form').querySelector(`input[value=${c.value==='been'?'want':'been'}]`);other.checked=!c.checked;
+});
+const ni=$('ni');
+if(ni&&!document.querySelector('.emo')){
+  const emo=el('div','','emo');emo.setAttribute('role','group');emo.setAttribute('aria-label','Tag icon');
+  for(const e of '🏷️ ⭐ ❤️ 📍 🔍 🍜 🍣 🍕 ☕ 🍺 🍰 🛍️ 🏛️ ⛩️ 🏯 ⛪ 🎨 🎭 🎵 🎢 🦁 🐠 🌸 🍁 🌲 ⛰️ 🌋 🏖️ 🏝️ 🌊 ♨️ ⛺ 🥾 🚲 ⛷️ 🚆 ✈️ 🚗 ⛴️ 🏨 🏠 📷 🌃 🌅 💰 🎟️ 🔥'.split(' ')){
+    const b=btn(e,()=>{ni.value=e;emo.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))});b.type='button';b.setAttribute('aria-pressed','false');emo.append(b)}
+  ni.closest('label').hidden=true;ni.closest('label').after(el('strong','Icon'),emo);
+  $('na').addEventListener('click',()=>emo.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed','false')));
+}
+if($('zi')){const wrap=el('div','','mapwrap'),bar=$('zi').parentNode;$('map').before(wrap);wrap.append($('map'),bar);bar.className='zoombar'}
+render();
 }
 </script></body></html>

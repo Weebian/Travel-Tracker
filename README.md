@@ -3,7 +3,7 @@
 Track places, photos and trips.
 
 - `index.html`: main version (host on any static host)
-- `index-demo.html`: newer layout under review
+- `index-demo.html`: same as index.html
 - `claude-hosted/`: copy of the version hosted on claude.ai (needs Claude to sync)
 - `setup.sql`, then `share.sql`: run once in the Supabase SQL Editor
 
@@ -20,7 +20,7 @@ Until `GOOGLE_KEY` is set the map uses OpenStreetMap. Setting it switches the ma
 4. Paste it into `GOOGLE_KEY`.
 
 ### Sign-in emails
-`index-demo.html` signs people in with an emailed link. Supabase's built-in mailer is only for testing, so connect a real one:
+`index.html` signs people in with an emailed link. Supabase's built-in mailer is only for testing, so connect a real one:
 
 1. Supabase, Authentication: turn on custom SMTP and enter your mail provider's host, port, username and password. For a few dozen emails a year, a Gmail account with an app password (`smtp.gmail.com`, port 465) is enough.
 2. Supabase, Authentication, URL Configuration: set the site URL and add the page's address to the redirect URLs.
