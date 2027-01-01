@@ -96,6 +96,17 @@ nav li.month{font-weight:800;font-size:.8rem;text-transform:uppercase;letter-spa
 .staybar{position:absolute;right:4px;width:8px;top:-14px;bottom:-14px;background:var(--stay);z-index:1;margin:0!important}.staybar.first{top:45%;border-radius:8px 8px 0 0}.staybar.last{bottom:55%;border-radius:0 0 8px 8px}
 #days button.staytag{display:flex;align-items:center;gap:8px;width:calc(100% - 10px);text-align:left;background:color-mix(in srgb,var(--stay) 14%,var(--card));color:var(--ink,inherit);border:1px solid var(--stay);border-left-width:6px;border-radius:10px;padding:6px 10px}
 .staytag span{margin:0!important}.staytag .sn{flex:1;font-weight:700}.staytag .sp{background:var(--stay);color:#fff;border-radius:20px;padding:2px 10px!important;font-size:.75rem;font-weight:700;white-space:nowrap}
+.cardtools{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin:5px}
+#list{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr))!important;grid-auto-rows:172px;gap:12px!important;align-items:stretch}
+#list article{display:flex!important;flex-direction:column;gap:6px;height:172px;min-height:0;margin:0!important;padding:12px!important;overflow:hidden;align-self:stretch!important}
+#list article[hidden]{display:none!important}
+#list article *{margin:0!important}
+#list article h2{font-size:1.05rem!important;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
+#list article .meta{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:.85rem;max-height:44px;overflow:hidden;flex:none}
+#list article .meta p{display:flex;flex-wrap:wrap;gap:8px;font-size:.85rem}
+#list article .trips{display:flex;flex-wrap:nowrap;gap:5px;overflow-x:auto;flex:none}#list article .tripchip{white-space:nowrap;flex:none}
+#list article>.row{display:flex!important;flex-direction:row!important;flex-wrap:wrap;gap:2px!important;align-items:center;margin-top:auto!important;padding-top:6px;border-top:1px solid var(--line);flex:none}
+#list article>.row>*{display:inline-flex!important;align-items:center;width:auto!important;flex:0 0 auto!important;min-height:32px!important;padding:2px 7px!important;font-size:.8rem!important}
 </style></head><body><main>
 <h1>Travel journal</h1>
 <p class="soft" id="count">Loading your places…</p>
@@ -1001,6 +1012,44 @@ const prev=trip;trip=()=>{
     row.querySelectorAll('input[type=date]').forEach(x=>x.hidden=true);row.querySelectorAll('button').forEach(b=>{if(b.textContent==='Move date')b.hidden=true});row.append(sel);
   });
 };
+render();
+}
+
+{ // food tag, want-to-visit default, sort and country filter, tidy cards
+const sortSel=el('select'),countrySel=el('select');sortSel.id='sortby';countrySel.id='country_f';
+sortSel.setAttribute('aria-label','Sort places');countrySel.setAttribute('aria-label','Filter by country');
+for(const [v,t] of [['new','Newest added'],['az','Name A–Z'],['country','Country A–Z'],['visit','Recently visited']])sortSel.append(new Option(t,v));
+const tools=el('div','','cardtools');tools.append(countrySel,sortSel);$('list').before(tools);
+function arrange(){
+  const all=[...new Set(places.map(p=>p.country.trim()).filter(Boolean))].sort(),keep=all.includes(countrySel.value)?countrySel.value:'';
+  countrySel.replaceChildren(new Option('All countries',''),...all.map(c=>new Option(c,c)));countrySel.value=keep;
+  const by={new:(a,b)=>b.id.localeCompare(a.id),az:(a,b)=>a.name.localeCompare(b.name),country:(a,b)=>(a.country||'~').localeCompare(b.country||'~')||a.name.localeCompare(b.name),visit:(a,b)=>(b.status==='been'?b.date||'':'').localeCompare(a.status==='been'?a.date||'':'')}[sortSel.value];
+  const cards=new Map([...$('list').querySelectorAll(':scope>article')].map(a=>[a.id,a]));
+  const shown=places.filter(p=>cards.has(p.id)).sort(by);
+  for(const p of shown){const a=cards.get(p.id);a.hidden=!!keep&&p.country.trim()!==keep;$('list').append(a)}
+  $('list').querySelector('.nomatch')?.remove();
+  if(shown.length&&shown.every(p=>cards.get(p.id).hidden))$('list').append(el('p','No places match.','soft nomatch'));
+  if(keep){shownPins=shownPins.filter(p=>p.country.trim()===keep);pins()}
+}
+sortSel.onchange=countrySel.onchange=()=>render();
+const prevR=render;render=()=>{
+  if(!tags.some(t=>t.id==='food'||t.label.toLowerCase()==='food'))tags=[...tags,{id:'food',icon:'🍜',label:'Food'}];
+  prevR();arrange();
+};
+const prevO=open;open=p=>{prevO(p);if(!p){
+  for(const c of $('form').querySelectorAll('input[type=checkbox]'))if(c.value==='been'||c.value==='want')c.checked=c.value==='want';
+  $('status').value='want';
+}};
+// group the card: title, one line of details, trips, then one row of actions
+const prevC=card;card=p=>{
+  const a=prevC(p);if(inPanelNow)return a;
+  const meta=el('div','','meta'),h=a.querySelector('h2'),row=a.querySelector(':scope>.row:last-child');
+  h.title=p.name;
+  meta.append(...a.querySelectorAll(':scope>p'));h.after(meta);
+  const map=row.querySelector('a.maplink');if(map)row.prepend(map);
+  return a;
+};
+let inPanelNow=false;const sidePrev=side;side=()=>{inPanelNow=true;try{sidePrev()}finally{inPanelNow=false}};
 render();
 }
 </script></body></html>
