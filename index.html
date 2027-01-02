@@ -107,6 +107,20 @@ nav li.month{font-weight:800;font-size:.8rem;text-transform:uppercase;letter-spa
 #list article .trips{display:flex;flex-wrap:nowrap;gap:5px;overflow-x:auto;flex:none}#list article .tripchip{white-space:nowrap;flex:none}
 #list article>.row{display:flex!important;flex-direction:row!important;flex-wrap:wrap;gap:2px!important;align-items:center;margin-top:auto!important;padding-top:6px;border-top:1px solid var(--line);flex:none}
 #list article>.row>*{display:inline-flex!important;align-items:center;width:auto!important;flex:0 0 auto!important;min-height:32px!important;padding:2px 7px!important;font-size:.8rem!important}
+#pl,.thumbs{display:none!important}
+nav .sec.e li.evcard{display:flex;flex-direction:column;height:112px;box-sizing:border-box;border:1px solid var(--line);border-left:5px solid var(--sea);border-radius:10px;background:var(--card);padding:6px 8px;margin:6px 0!important;overflow:hidden}
+nav .sec.e li.evcard button{margin:0!important;border:0!important;background:none!important;text-align:left;min-height:0!important}
+nav .sec.e li.evcard .evmain{display:block;width:100%;padding:0!important;flex:1;min-width:0}.evmain>*{display:block;margin:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.evmain strong{font-size:.95rem}.evmain span{font-size:.8rem;color:var(--soft)}
+nav .sec.e li.evcard .evtag{width:auto!important;align-self:flex-start;flex:none;border:1px solid var(--line)!important;border-radius:20px;padding:3px 10px!important;font-size:.75rem;font-weight:700}
+nav .sec.e li.evcard.been{background:var(--line);border-left-color:var(--soft)}.evcard.been .evmain{opacity:.55}.evcard.been strong{text-decoration:line-through}
+#evshow{width:calc(100% - 10px);font-size:.8rem}
+.evbar{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:4px 0!important}
+nav .sec.e .evbar>button{width:auto!important;min-height:30px!important;padding:2px 10px!important;margin:0!important;font-size:.8rem!important;text-align:center!important;border-radius:20px}
+nav .sec.e .evbar>button:first-child{background:var(--sea);color:var(--card);border-color:var(--sea);font-weight:700}
+nav .sec.e .evbar #evshow{background:none;border:0;color:var(--soft);text-decoration:underline}
+.hidev{display:flex!important;flex-direction:row!important;flex-wrap:nowrap;white-space:nowrap;align-items:center;gap:6px;font-size:.8rem;color:var(--soft)}.picker label.hidev input{display:inline-block!important;width:16px!important;height:16px;min-height:0!important;margin:0!important;flex:none}.picker #evtray{display:flex;flex-direction:column;align-items:stretch}
+#maptrip{display:block;max-width:calc(100% - 10px);margin:5px 5px 8px auto}
+@media(max-width:700px){.picker{max-height:34vh!important}.picker #evtray .chip{min-height:32px}}
 </style></head><body><main>
 <h1>Travel journal</h1>
 <p class="soft" id="count">Loading your places…</p>
@@ -264,6 +278,7 @@ function drop(n,t,date,before){
     const [kind,key]=e.dataTransfer.getData('text/plain').split(':'),items=[...t.items];
     let item;
     if(kind==='p'&&places.some(p=>p.id===key))item={place:key,date:date(),time:''};
+    else if(kind==='e'&&events.some(e=>e.id===key)){const e=events.find(e=>e.id===key);item={place:'',event:key,name:'🎫 '+e.title,address:e.location,date:date(),time:''}}
     else if(kind==='v'&&items[key]&&items[key]!==before)item={...items.splice(+key,1)[0],date:date()};
     else return;
     const at=before?items.indexOf(before):-1;items.splice(at<0?items.length:at,0,item);saveTrip({...t,items});
@@ -824,6 +839,7 @@ const prevT=trip;trip=()=>{
     doneBtn.disabled=true;
     const items=t.items.filter(i=>!(i.memo&&i.date==='__done'));if(!done)items.push({memo:true,date:'__done',text:'done'});
     if(await saveTrip({...t,items})&&!done)for(const id of new Set(t.items.map(i=>i.place))){const p=places.find(x=>x.id===id);if(p&&p.status!=='been'){const n={...p,status:'been'};fix(n);await write(n)}}
+    if(!done)for(const x of t.items.filter(x=>x.event))await setEventVisited(x.event);
     doneBtn.disabled=false;
   };
 };
@@ -854,7 +870,7 @@ page.e=0;
 const list=section('Events','e',()=>edit());
 const sec=[...nav.querySelectorAll('details')].pop();sec.className='sec e';
 const d=dlg('evdlg');
-const f=el('div');f.innerHTML='<h2 id="evh"></h2><label>Event<input id="evn" maxlength="80"></label><label>Month<select id="evm"></select></label><label>Day (optional)<select id="evd"></select></label><label>Location<input id="evl" maxlength="120"></label><label>Notes<textarea id="evo" rows="3" maxlength="1000"></textarea></label><p id="eve" role="alert"></p><div class="row"><button id="evs" class="main">Save event</button><button id="evx">Delete event</button></div>';
+const f=el('div');f.innerHTML='<h2 id="evh"></h2><label>Event<input id="evn" maxlength="80"></label><label>Month<select id="evm"></select></label><label>Day (optional)<select id="evd"></select></label><label>Location<input id="evl" maxlength="120"></label><label>Status<select id="evv"><option value="want">Want to visit</option><option value="been">Visited</option></select></label><label>Notes<textarea id="evo" rows="3" maxlength="1000"></textarea></label><p id="eve" role="alert"></p><div class="row"><button id="evs" class="main">Save event</button><button id="evx">Delete event</button></div>';
 d.append(f);
 for(const c of d.querySelectorAll('input,select,textarea'))c.style.cssText='display:block;width:calc(100% - 10px)';
 $('evm').append(new Option('Choose a month',''),...months.map((m,i)=>new Option(m,i+1)));
@@ -870,23 +886,33 @@ async function store(next,ev,gone){
 }
 function edit(ev){
   cur=ev||null;$('evh').textContent=ev?'Edit event':'Add event';$('eve').textContent='';
-  $('evn').value=ev?.title||'';$('evm').value=ev?.month||'';days();$('evd').value=ev?.day||'';$('evl').value=ev?.location||'';$('evo').value=ev?.note||'';
+  $('evn').value=ev?.title||'';$('evm').value=ev?.month||'';days();$('evd').value=ev?.day||'';$('evl').value=ev?.location||'';$('evo').value=ev?.note||'';$('evv').value=ev?.visited?'been':'want';
   $('evx').hidden=!ev;$('evx').textContent='Delete event';d.showModal();
 }
 $('evs').onclick=()=>{
   const title=$('evn').value.trim(),month=+$('evm').value;
   if(!title||!month){$('eve').textContent='Enter an event name and choose a month.';return}
-  const ev={id:cur?cur.id:'ev'+Date.now(),title,month,day:+$('evd').value||null,location:$('evl').value.trim(),note:$('evo').value};
+  const ev={id:cur?cur.id:'ev'+Date.now(),title,month,day:+$('evd').value||null,location:$('evl').value.trim(),note:$('evo').value,visited:$('evv').value==='been'};
   store(events.filter(x=>x.id!==ev.id).concat(ev),ev);
 };
 $('evx').onclick=()=>{if($('evx').textContent!=='Confirm delete'){$('evx').textContent='Confirm delete';return}store(events.filter(x=>x.id!==cur.id),cur,true)};
+let showVisited=true;try{showVisited=localStorage.getItem('showVisitedEvents')!=='no'}catch(e){}
+const showBtn=el('button');showBtn.id='evshow';sec.querySelector('ul').before(showBtn);
+showBtn.onclick=()=>{showVisited=!showVisited;try{localStorage.setItem('showVisitedEvents',showVisited?'yes':'no')}catch(e){}draw()};
 const draw=()=>{
-  const all=[...events].sort((a,b)=>a.month-b.month||(a.day||0)-(b.day||0));
-  list(all.map(e=>({name:e.title})),()=>{});
+  const every=[...events].sort((a,b)=>a.month-b.month||(a.day||0)-(b.day||0));
+  list(every.map(e=>({name:e.title})),()=>{});
+  const done=every.filter(e=>e.visited).length,all=every.filter(e=>showVisited||!e.visited);
+  showBtn.hidden=!done;showBtn.textContent=(showVisited?'Hide':'Show')+' visited ('+done+')';showBtn.setAttribute('aria-pressed',showVisited);
   const rows=[];
   all.forEach((e,n)=>{
     if(!n||all[n-1].month!==e.month){const h=el('li',months[e.month-1],'month');h.setAttribute('role','heading');h.setAttribute('aria-level','3');rows.push(h)}
-    const li=el('li');li.append(btn([e.day,e.title,e.location].filter(Boolean).join(' · '),()=>edit(e)));rows.push(li);
+    const li=el('li','','evcard'+(e.visited?' been':''));
+    const main=btn('',()=>edit(e));main.className='evmain';main.title=e.title;
+    main.append(el('strong',e.title),el('span',e.location||'No location'),el('span',e.day?months[e.month-1]+' '+e.day:'No set day'));
+    const tag=btn(e.visited?'✅ Visited':'📌 Want to visit',()=>{const next={...e,visited:!e.visited};store(events.map(x=>x.id===e.id?next:x),next)});
+    tag.className='evtag';tag.title='Change status';tag.setAttribute('aria-pressed',!!e.visited);
+    li.append(main,tag);rows.push(li);
   });
   sec.querySelector('ul').replaceChildren(...rows);sec.querySelector('.row').replaceChildren();
 };
@@ -941,6 +967,7 @@ const prev=trip;trip=()=>{
       b.disabled=true;
       const ok=await saveTrip({...t,items:t.items.map(x=>x===i?{...x,done:!i.done}:x)});
       const p=places.find(x=>x.id===i.place);
+      if(ok&&!i.done&&i.event)await setEventVisited(i.event);
       if(ok&&!i.done&&p&&p.status!=='been')await write({...p,status:'been'});
     });
     b.className='tick';b.setAttribute('aria-pressed',done);b.disabled=all;row.prepend(b);
@@ -1050,6 +1077,50 @@ const prevC=card;card=p=>{
   return a;
 };
 let inPanelNow=false;const sidePrev=side;side=()=>{inPanelNow=true;try{sidePrev()}finally{inPanelNow=false}};
+render();
+}
+
+{ // photos are no longer added or shown (saved ones are left in storage)
+const prev=card;card=p=>{const a=prev(p);a.querySelectorAll('button').forEach(b=>{if(/^🖼️|^View pictures/.test(b.textContent))b.remove()});return a};
+render();
+}
+
+{ // compact event toolbar, events in the itinerary, hide-visited filters, map by trip
+const sec=document.querySelector('nav .sec.e'),bar=el('div','','evbar'),add=sec.querySelector('ul').parentNode.querySelector(':scope>button:not(#evshow)');
+sec.querySelector('ul').before(bar);bar.append(add,$('evshow'));add.textContent='＋ Add';add.setAttribute('aria-label','Add event');
+const saveEvent=async(id,patch)=>{
+  const e=events.find(x=>x.id===id);if(!e)return;const next={...e,...patch},list=events.map(x=>x.id===id?next:x);
+  try{if(col){const {id:k,...d}=next;await col.doc(id).set(d)}else localStorage.setItem('events',JSON.stringify(list));events=list;render()}catch(x){$('pm').textContent='Couldn’t update the event.'}
+};
+window.setEventVisited=id=>saveEvent(id,{visited:true});
+const picker=document.querySelector('.picker'),hide={p:false,e:false};
+const toggle=(key,label)=>{const l=el('label','','hidev'),c=el('input');c.type='checkbox';c.onchange=()=>{hide[key]=c.checked;render()};l.append(c,'Hide visited '+label);return l};
+$('tray').before(toggle('p','places'));
+const evTray=el('div','','row');evTray.id='evtray';picker.append(el('h3','Events'),toggle('e','events'),evTray);
+const prevT=trip;trip=()=>{
+  prevT();const t=trips.find(x=>x.id===current);if(!t)return;
+  $('tray').querySelectorAll('button').forEach((b,n)=>b.hidden=hide.p&&places[n]?.status==='been');
+  evTray.replaceChildren(...events.filter(e=>!(hide.e&&e.visited)).sort((a,b)=>a.month-b.month||(a.day||0)-(b.day||0)).map(e=>{
+    const b=btn((e.visited?'✅ ':'🎫 ')+e.title,()=>{
+      const plan=t.items.find(i=>i.memo&&i.date==='__plan');
+      saveTrip({...t,items:[...t.items,{place:'',event:e.id,name:'🎫 '+e.title,address:e.location,date:$('dd').value||(plan?.days?'D01':''),time:''}]});
+    });b.className='chip';drag(b,'e:'+e.id);return b}));
+  if(!events.length)evTray.append(el('p','No events yet.','soft'));
+};
+// map pins for one trip
+const pick=el('select');pick.id='maptrip';pick.setAttribute('aria-label','Show pins for a trip');$('map').closest('.mapwrap')?$('map').closest('.mapwrap').before(pick):$('map').before(pick);
+const wrapPins=()=>{const draw=pins;pins=()=>{
+  const t=trips.find(x=>x.id===pick.value);if(!t)return draw();
+  const all=shownPins,was=current,ids=new Set(t.items.map(i=>i.place));
+  shownPins=all.filter(p=>ids.has(p.id));current=t.id;try{draw()}finally{shownPins=all;current=was}
+}};
+wrapPins();
+if(window.startGoogle){const g=startGoogle;window.startGoogle=()=>{g();wrapPins();render()}}
+const prevR=render;render=()=>{
+  const keep=pick.value;pick.replaceChildren(new Option('Pins: all places',''),...trips.map(t=>new Option('Pins: '+t.name,t.id)));pick.value=trips.some(t=>t.id===keep)?keep:'';
+  prevR();
+};
+pick.onchange=()=>render();
 render();
 }
 </script></body></html>
